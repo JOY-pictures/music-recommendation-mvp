@@ -1,0 +1,74 @@
+version: '3.8'  # Версия формата Docker Compose
+
+services:
+  # -----------------------------------------------------------------
+  # 1. ZOOKEEPER
+  # "Менеджер" для Kafka. Хранит метаданные и следит за здоровьем брокеров.
+  # -----------------------------------------------------------------
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.4.0  # Официальный образ от Confluent
+    container_name: zookeeper                 # Имя контейнера для удобства
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181             # Порт, на котором Zookeeper слушает команды
+      ZOOKEEPER_TICK_TIME: 2000               # "Пульс" системы (в мс)
+    ports:
+      - "2181:2181"                           # Открываем порт наружу (на всякий случай)
+
+  # -----------------------------------------------------------------
+  # 2. KAFKA
+  # Наш главный почтальон (Брокер сообщений).
+  # -----------------------------------------------------------------
+  kafka:
+    image: confluentinc/cp-kafka:7.4.0
+    container_name: kafka
+    depends_on:
+      - zookeeper                             # Kafka не запустится, пока не встанет Zookeeper
+    ports:
+      - "9092:9092"                           # Порт для внешнего доступа (из вашей IDE)
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181 # Как Kafka находит своего менеджера
+      
+      # САМАЯ СЛОЖНАЯ ЧАСТЬ (Слушатели):
+      # Kafka должна знать, как к ней обращаться изнутри Docker и снаружи (с вашего ПК).
+      # LISTENER_DOCKER_INTERNAL: для общения между контейнерами (микросервисы внутри Docker)
+      # LISTENER_EXTERNAL: для общения с вашей IDE (localhost)
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:29092,PLAINTEXT_HOST://localhost:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      
+      # Создаем топик user-activity автоматически при старте (1 партиция, 1 реплика)
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+
+  # -----------------------------------------------------------------
+  # 3. REDIS
+  # Сверхбыстрая память для кэша рекомендаций.
+  # Используем версию "alpine" - она весит очень мало (около 5-10 МБ)!
+  # -----------------------------------------------------------------
+  redis:
+    image: redis:alpine
+    container_name: redis
+    ports:
+      - "6379:6379"                           # Стандартный порт Redis
+
+  # -----------------------------------------------------------------
+  # 4. POSTGRESQL
+  # База данных для истории активности и пользователей.
+  # Тоже версия alpine для экономии места.
+  # -----------------------------------------------------------------
+  postgres:
+    image: postgres:15-alpine
+    container_name: postgres
+    environment:
+      POSTGRES_USER: admin                    # Логин
+      POSTGRES_PASSWORD: root                 # Пароль
+      POSTGRES_DB: tracker_db                 # Имя создаваемой базы данных
+    ports:
+      - "5433:5432"
+    volumes:
+      # Важно! Сохраняем данные на диск D (через WSL), чтобы они не исчезли при перезапуске
+      - postgres_data:/var/lib/postgresql/data
+
+# Тома (Volumes) - это виртуальные диски для хранения данных
+volumes:
+  postgres_data:

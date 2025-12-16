@@ -1,0 +1,35 @@
+# application.yml для activity-processor-service
+
+# 1. Настройки БД PostgreSQL
+spring:
+  datasource:
+    # Имя контейнера PostgreSQL в Docker Compose
+    url: jdbc:postgresql://localhost:5433/tracker_db
+    username: admin
+    password: root
+    driver-class-name: org.postgresql.Driver
+  
+  # Настройки JPA для автоматического создания таблиц
+  jpa:
+    hibernate:
+      ddl-auto: update # Создаст таблицу, если ее нет
+    show-sql: true     # Показывает SQL-запросы в консоли
+  
+  # 2. Настройки Kafka Consumer
+  kafka:
+    consumer:
+      # ВАЖНО: При запуске в IDE используем localhost
+      bootstrap-servers: localhost:9092
+      group-id: activity-group-3 # Имя группы потребителей (нужно для Kafka)
+      auto-offset-reset: latest # Читать с самого начала топика, если группа новая
+      # Используем те же сериализаторы, что и Producer, но в режиме Deserializer
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.ErrorHandlingDeserializer
+      properties:
+        spring.deserializer.value.delegate.class: org.springframework.kafka.support.serializer.JsonDeserializer
+        # Указываем, в какой класс десериализовать JSON
+        spring.json.value.default.type: com.joy.shared.events.ActivityEvent
+        spring.json.trusted.packages: com.joy.shared.events, com.joy.activity_processor_service.model, java.util, java.lang
+
+server:
+  port: 8081 # Запускаем на другом порту, чтобы не конфликтовать с Gateway (8080)

@@ -1,0 +1,17 @@
+# application.yml для api-gateway-service
+spring:
+  kafka:
+    producer:
+      # Указываем, где Docker найдет Kafka. В Docker Compose она будет иметь имя 'kafka'
+      bootstrap-servers: localhost:9092
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer # Используем JSON для отправки наших объектов
+      properties:
+        # Указываем Kafka, какой пакет содержит наши классы (UserActivityEvent)
+        # для правильной JSON-сериализации.
+        spring.json.add-type-headers: false # <--- Отправляем чистый JSON
+  template:
+      # Указываем топик по умолчанию
+      default-topic: user-activity
+server:
+  port: 8080 #  Порт для нашего REST API
